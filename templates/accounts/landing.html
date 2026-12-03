@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Healthbook — บันทึกสุขภาพส่วนตัว{% endblock %}
+
+{% block content %}
+<div class="landing">
+  <div class="landing-hero">
+    <span class="brand-icon-lg">&#9829;</span>
+    <h1>Healthbook</h1>
+    <p class="landing-tagline">บันทึกและติดตามค่าสุขภาพของคุณ — แต่ละบัญชีเห็นเฉพาะข้อมูลของตัวเอง</p>
+    <div class="landing-actions">
+      <a href="{% url 'accounts:login' %}" class="btn btn-primary btn-lg">เข้าสู่ระบบ</a>
+      <a href="{% url 'accounts:register_consent' %}" class="btn btn-outline btn-lg">สมัครสมาชิก</a>
+    </div>
+  </div>
+
+  <div class="landing-features">
+    <div class="feature-card">
+      <h3>ความดันโลหิต</h3>
+      <p>บันทึก systolic / diastolic / ชีพจร พร้อมดูแนวโน้ม 30 วัน</p>
+    </div>
+    <div class="feature-card">
+      <h3>น้ำหนัก</h3>
+      <p>ติดตามน้ำหนักและ % ไขมันในร่างกายรายครั้ง</p>
+    </div>
+    <div class="feature-card">
+      <h3>น้ำตาลในเลือด</h3>
+      <p>บันทึกค่า mg/dL ตามช่วงเวลา (งดอาหาร / หลังมื้อ ฯลฯ)</p>
+    </div>
+  </div>
+</div>
+{% endblock %}

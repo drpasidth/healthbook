@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Healthbook{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+  {% load static %}
+  <link rel="stylesheet" href="{% static 'css/healthbook.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  {% if user.is_authenticated %}
+  <nav class="navbar">
+    <div class="nav-brand">
+      <a href="{% url 'vitals:dashboard' %}">
+        <span class="brand-icon">&#9829;</span> Healthbook
+      </a>
+    </div>
+    <div class="nav-links">
+      <a href="{% url 'vitals:dashboard' %}" class="{% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}">แดชบอร์ด</a>
+      <a href="{% url 'vitals:bp_list' %}" class="{% if 'bp' in request.resolver_match.url_name %}active{% endif %}">ความดัน</a>
+      <a href="{% url 'vitals:blood_pressure_advice' %}" class="{% if request.resolver_match.url_name == 'blood_pressure_advice' %}active{% endif %}">ลดความดัน</a>
+      <a href="{% url 'vitals:weight_list' %}" class="{% if 'weight' in request.resolver_match.url_name %}active{% endif %}">น้ำหนัก</a>
+      <a href="{% url 'vitals:blood_sugar_list' %}" class="{% if 'blood_sugar' in request.resolver_match.url_name %}active{% endif %}">น้ำตาล</a>
+      <a href="{% url 'vitals:blood_sugar_foods' %}" class="{% if request.resolver_match.url_name == 'blood_sugar_foods' %}active{% endif %}">อาหารลดน้ำตาล</a>
+      <a href="{% url 'vitals:knowledge' %}" class="{% if request.resolver_match.url_name == 'knowledge' %}active{% endif %}">ความรู้</a>
+      <a href="{% url 'vitals:health_analysis' %}" class="{% if request.resolver_match.url_name == 'health_analysis' %}active{% endif %}">AI วิเคราะห์</a>
+      {% if user.is_superuser %}
+      <a href="{% url 'accounts:system_settings' %}" class="{% if request.resolver_match.url_name == 'system_settings' %}active{% endif %}">ตั้งค่า OpenAI</a>
+      {% endif %}
+      <a href="{% url 'docs' %}" target="_blank" rel="noopener">API</a>
+    </div>
+    <div class="nav-user">
+      <span>{{ user.username }}</span>
+      <form method="post" action="{% url 'accounts:logout' %}" class="logout-form">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-sm btn-outline">ออกจากระบบ</button>
+      </form>
+    </div>
+  </nav>
+  {% endif %}
+
+  <main class="{% if user.is_authenticated %}container{% else %}auth-container{% endif %}">
+    {% if messages %}
+    <div class="messages">
+      {% for message in messages %}
+      <div class="alert alert-{{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+    {% block extra_js %}{% endblock %}
+    {% include "includes/ai_assistant.html" %}
+</body>
+</html>

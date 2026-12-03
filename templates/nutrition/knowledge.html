@@ -1,0 +1,666 @@
+{% extends "base.html" %}
+{% block title %}ความรู้สุขภาพ — Healthbook{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>ความรู้เกณฑ์สุขภาพ</h1>
+  <p class="subtitle">แผนภูมิอ้างอิงน้ำตาลขณะอดอาหาร ความดัน BMI และแนวทางยา/สมุนไพร — ไม่ใช่การวินิจฉัยทางการแพทย์</p>
+</div>
+
+<div class="info-note">
+  ใช้ประกอบการดูแลตนเองและพูดคุยกับแพทย์เท่านั้น ห้ามเริ่ม หยุด หรือปรับยาเองจากข้อมูลในหน้านี้
+</div>
+
+<div class="knowledge-tabs" role="tablist">
+  <button type="button" class="knowledge-tab active" data-tab="fbs" role="tab" aria-selected="true">น้ำตาล FBS</button>
+  <button type="button" class="knowledge-tab" data-tab="meds" role="tab" aria-selected="false">ยาและสมุนไพร</button>
+  <button type="button" class="knowledge-tab" data-tab="bp" role="tab" aria-selected="false">ความดันโลหิต</button>
+  <button type="button" class="knowledge-tab" data-tab="bmi" role="tab" aria-selected="false">BMI</button>
+</div>
+
+<section class="knowledge-panel active" id="panel-fbs" role="tabpanel">
+  <div class="analysis-section-card">
+    <div class="analysis-section-header">
+      <h3>แผนภูมิน้ำตาลขณะอดอาหาร (FBS)</h3>
+      {% if fbs_value %}
+      <span class="badge {{ fbs_band.badge|default:'badge-warn' }}">ค่าคุณ {{ fbs_value }} mg/dL</span>
+      {% endif %}
+    </div>
+    <p class="chart-subtitle">วัดหลังงดอาหารอย่างน้อย 8 ชั่วโมง · หน่วย mg/dL · เกณฑ์ ADA</p>
+
+    <p class="range-label">น้ำตาลขณะอดอาหาร (FBS)</p>
+    <div class="range-chart" aria-label="แผนภูมิ FBS">
+      <div class="range-scale">
+        <div class="range-track">
+          <div class="range-seg range-low" style="flex: 20; background: #0284c7;">ต่ำ</div>
+          <div class="range-seg range-ok" style="flex: 30; background: #059669;">ปกติ</div>
+          <div class="range-seg range-warn" style="flex: 26; background: #d97706;">เสี่ยง</div>
+          <div class="range-seg range-danger" style="flex: 74; background: #dc2626;">เบาหวาน</div>
+        </div>
+        {% if fbs_marker is not None %}
+        <div class="range-marker" style="left: {{ fbs_marker }}%" title="FBS ของคุณ">
+          <span>{{ fbs_value }}</span>
+        </div>
+        {% endif %}
+      </div>
+      <div class="range-axis">
+        <span>50</span>
+        <span>70</span>
+        <span>100</span>
+        <span>126</span>
+        <span>200</span>
+      </div>
+    </div>
+
+    <div class="knowledge-charts">
+      <div class="knowledge-chart-box">
+        <h4>กราฟค่าน้ำตาลของคุณ (30 วัน)</h4>
+        <div class="knowledge-canvas-wrap">
+          <canvas id="fbsHistoryChart"></canvas>
+        </div>
+        <p class="chart-empty" id="fbsHistoryEmpty" hidden>ยังไม่มีบันทึกน้ำตาลในช่วง 30 วัน</p>
+      </div>
+      <div class="knowledge-chart-box">
+        <h4>เทียบค่าล่าสุดกับเกณฑ์ FBS</h4>
+        <div class="knowledge-canvas-wrap">
+          <canvas id="fbsCompareChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    {% if fbs_reading %}
+    <p class="knowledge-yours">
+      FBS ล่าสุดของคุณ: <strong>{{ fbs_value }} mg/dL</strong>
+      · {{ fbs_reading.measured_at|date:"d M Y H:i" }}
+      {% if fbs_band %} — {{ fbs_band.label }}: {{ fbs_band.meaning }}{% endif %}
+    </p>
+    {% elif latest_bs %}
+    <p class="knowledge-yours">
+      ยังไม่มีค่าตอนอดอาหาร — ค่าล่าสุดคือ {{ latest_bs.glucose_mg_dl }} mg/dL ({{ latest_bs.get_context_display }})
+    </p>
+    {% endif %}
+  </div>
+
+  <div class="food-advice-grid">
+    <div class="analysis-section-card">
+      <h3>ความหมายแต่ละช่วง</h3>
+      <ul class="range-legend">
+        {% for row in fbs_ranges %}
+        <li>
+          <span class="range-legend-bar" style="background: {{ row.color }};"></span>
+          <div>
+            <strong>{{ row.label }} ({{ row.min }}–{{ row.max }} mg/dL)</strong>
+            <p>{{ row.meaning }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="analysis-section-card">
+      <h3>น้ำตาลหลังมื้ออาหาร 2 ชั่วโมง</h3>
+      <ul class="range-legend">
+        {% for row in fbs_after_meal %}
+        <li>
+          <span class="range-legend-bar" style="background: {{ row.color }};"></span>
+          <div>
+            <strong>{{ row.label }} ({{ row.range }})</strong>
+            <p>{{ row.meaning }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  <div class="analysis-section-card">
+    <h3>คำอธิบาย</h3>
+    <ul class="analysis-list">
+      {% for tip in fbs_explanation %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="page-actions">
+    <a href="{% url 'vitals:blood_sugar_add' %}" class="btn btn-primary">บันทึกน้ำตาล</a>
+    <a href="{% url 'vitals:blood_sugar_foods' %}" class="btn btn-outline">อาหารลดน้ำตาล</a>
+  </div>
+</section>
+
+<section class="knowledge-panel" id="panel-meds" role="tabpanel" hidden>
+  <div class="analysis-disclaimer">
+    ยาลดน้ำตาลต้องใช้ตามใบสั่งแพทย์เท่านั้น ตารางนี้เป็นความรู้ทั่วไปเรื่องกลไกยา ไม่ใช่คำแนะนำให้ซื้อยาเอง
+  </div>
+
+  <div class="analysis-section-card">
+    <h3>ยาที่ใช้ลด FBS ตามแพทย์สั่ง</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ยา</th>
+            <th>กลุ่ม</th>
+            <th>ทำงานอย่างไร</th>
+            <th>ข้อควรรู้</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for med in medicines %}
+          <tr>
+            <td><strong>{{ med.name }}</strong></td>
+            <td>{{ med.klass }}</td>
+            <td>{{ med.how }}</td>
+            <td>{{ med.note }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="analysis-section-card">
+    <h3>สมุนไพรและอาหารที่อาจช่วยควบคุมน้ำตาล</h3>
+    <ul class="analysis-list knowledge-tips">
+      {% for tip in herb_tips %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>สมุนไพร / อาหาร</th>
+            <th>เหตุผลที่พูดถึง</th>
+            <th>ข้อควรระวัง</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for herb in herbs %}
+          <tr>
+            <td><strong>{{ herb.name }}</strong></td>
+            <td>{{ herb.how }}</td>
+            <td>{{ herb.caution }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="page-actions">
+    <a href="{% url 'vitals:blood_sugar_foods' %}" class="btn btn-primary">ดูเมนูอาหารลดน้ำตาล</a>
+    <a href="{% url 'vitals:health_analysis' %}" class="btn btn-outline">AI วิเคราะห์</a>
+  </div>
+</section>
+
+<section class="knowledge-panel" id="panel-bp" role="tabpanel" hidden>
+  <div class="analysis-section-card">
+    <div class="analysis-section-header">
+      <h3>แผนภูมิความดันโลหิต</h3>
+      {% if latest_bp and bp_band %}
+      <span class="badge {{ bp_band.badge|default:'badge-warn' }}">{{ latest_bp.systolic }}/{{ latest_bp.diastolic }} · {{ bp_band.label }}</span>
+      {% endif %}
+    </div>
+    <p class="chart-subtitle">หน่วย mmHg · นั่งพัก 5 นาทีก่อนวัด</p>
+
+    <p class="range-label">ซิสโตลิก (ตัวบน)</p>
+    <div class="range-chart">
+      <div class="range-scale">
+        <div class="range-track">
+          <div class="range-seg range-ok" style="flex: 40; background: #059669;">ปกติ</div>
+          <div class="range-seg range-warn" style="flex: 10; background: #d97706;">สูงเล็กน้อย</div>
+          <div class="range-seg range-warn-2" style="flex: 10; background: #ea580c;">ระดับ 1</div>
+          <div class="range-seg range-danger" style="flex: 40; background: #dc2626;">ระดับ 2</div>
+          <div class="range-seg range-crisis" style="flex: 20; background: #7f1d1d;">วิกฤต</div>
+        </div>
+        {% if bp_sys_marker is not None %}
+        <div class="range-marker" style="left: {{ bp_sys_marker }}%">
+          <span>{{ latest_bp.systolic }}</span>
+        </div>
+        {% endif %}
+      </div>
+      <div class="range-axis">
+        <span>80</span>
+        <span>120</span>
+        <span>130</span>
+        <span>140</span>
+        <span>180</span>
+        <span>200</span>
+      </div>
+    </div>
+
+    <p class="range-label">ไดแอสโตลิก (ตัวล่าง)</p>
+    <div class="range-chart">
+      <div class="range-scale">
+        <div class="range-track">
+          <div class="range-seg range-ok" style="flex: 40; background: #059669;">ปกติ</div>
+          <div class="range-seg range-warn" style="flex: 10; background: #d97706;">ระดับ 1</div>
+          <div class="range-seg range-danger" style="flex: 30; background: #dc2626;">ระดับ 2</div>
+          <div class="range-seg range-crisis" style="flex: 10; background: #7f1d1d;">วิกฤต</div>
+        </div>
+        {% if bp_dia_marker is not None %}
+        <div class="range-marker" style="left: {{ bp_dia_marker }}%">
+          <span>{{ latest_bp.diastolic }}</span>
+        </div>
+        {% endif %}
+      </div>
+      <div class="range-axis">
+        <span>40</span>
+        <span>80</span>
+        <span>90</span>
+        <span>120</span>
+        <span>130</span>
+      </div>
+    </div>
+
+    <div class="knowledge-charts">
+      <div class="knowledge-chart-box">
+        <h4>กราฟความดันของคุณ (30 วัน)</h4>
+        <div class="knowledge-canvas-wrap">
+          <canvas id="bpHistoryChart"></canvas>
+        </div>
+        <p class="chart-empty" id="bpHistoryEmpty" hidden>ยังไม่มีบันทึกความดันในช่วง 30 วัน</p>
+      </div>
+      <div class="knowledge-chart-box">
+        <h4>เทียบค่าล่าสุดกับเกณฑ์</h4>
+        <div class="knowledge-canvas-wrap">
+          <canvas id="bpCompareChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    {% if latest_bp and bp_band %}
+    <p class="knowledge-yours">
+      ค่าล่าสุด: <strong>{{ latest_bp.systolic }}/{{ latest_bp.diastolic }} mmHg</strong>
+      {% if latest_bp.pulse %}· ชีพจร {{ latest_bp.pulse }} bpm{% endif %}
+      — {{ bp_band.meaning }}
+    </p>
+    {% endif %}
+  </div>
+
+  <div class="analysis-section-card">
+    <h3>ตารางเกณฑ์</h3>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>ระดับ</th>
+            <th>ซิสโตลิก</th>
+            <th>ไดแอสโตลิก</th>
+            <th>ความหมาย</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in bp_ranges %}
+          <tr>
+            <td><span class="range-legend-bar" style="background: {{ row.color }};"></span><strong>{{ row.label }}</strong></td>
+            <td>{{ row.systolic }}</td>
+            <td>{{ row.diastolic }}</td>
+            <td>{{ row.meaning }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="analysis-section-card">
+    <h3>คำอธิบาย</h3>
+    <ul class="analysis-list">
+      {% for tip in bp_explanation %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="page-actions">
+    <a href="{% url 'vitals:bp_add' %}" class="btn btn-primary">บันทึกความดัน</a>
+    <a href="{% url 'vitals:blood_pressure_advice' %}" class="btn btn-outline">แนะนำลดความดัน</a>
+  </div>
+</section>
+
+<section class="knowledge-panel" id="panel-bmi" role="tabpanel" hidden>
+  <div class="analysis-section-card">
+    <div class="analysis-section-header">
+      <h3>แผนภูมิ BMI (เกณฑ์เอเชีย)</h3>
+      {% if latest_bmi %}
+      <span class="badge {{ bmi_category_class }}">BMI ของคุณ {{ latest_bmi }} · {{ bmi_category }}</span>
+      {% endif %}
+    </div>
+    <p class="chart-subtitle">BMI = น้ำหนัก (กก.) ÷ ส่วนสูง (ม.)² · Healthbook ใช้เกณฑ์เอเชีย</p>
+
+    <p class="range-label">ดัชนีมวลกาย (BMI)</p>
+    <div class="range-chart">
+      <div class="range-scale">
+        <div class="range-track">
+          <div class="range-seg range-low" style="flex: 3.5; background: #0284c7;">ต่ำ</div>
+          <div class="range-seg range-ok" style="flex: 4.5; background: #059669;">ปกติ</div>
+          <div class="range-seg range-warn" style="flex: 2; background: #d97706;">เกิน</div>
+          <div class="range-seg range-danger" style="flex: 5; background: #dc2626;">อ้วน</div>
+          <div class="range-seg range-crisis" style="flex: 10; background: #7f1d1d;">อ้วนมาก</div>
+        </div>
+        {% if bmi_marker is not None %}
+        <div class="range-marker" style="left: {{ bmi_marker }}%">
+          <span>{{ latest_bmi }}</span>
+        </div>
+        {% endif %}
+      </div>
+      <div class="range-axis">
+        <span>15</span>
+        <span>18.5</span>
+        <span>23</span>
+        <span>25</span>
+        <span>30</span>
+        <span>40</span>
+      </div>
+    </div>
+
+    <div class="knowledge-charts">
+      <div class="knowledge-chart-box">
+        <h4>กราฟ BMI ของคุณ (30 วัน)</h4>
+        <div class="knowledge-canvas-wrap">
+          <canvas id="bmiHistoryChart"></canvas>
+        </div>
+        <p class="chart-empty" id="bmiHistoryEmpty" hidden>ยังไม่มีน้ำหนัก/ส่วนสูงพอสำหรับกราฟ BMI</p>
+      </div>
+      <div class="knowledge-chart-box">
+        <h4>เทียบค่าล่าสุดกับเกณฑ์เอเชีย</h4>
+        <div class="knowledge-canvas-wrap">
+          <canvas id="bmiCompareChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    {% if latest_bmi and bmi_band %}
+    <p class="knowledge-yours">
+      จากน้ำหนัก {{ latest_weight.weight_kg }} กก. ส่วนสูง {{ height_cm }} ซม. —
+      {{ bmi_band.meaning }}
+    </p>
+    {% elif not height_cm %}
+    <p class="knowledge-yours">กรอกส่วนสูงที่แดชบอร์ดเพื่อคำนวณ BMI ของคุณบนแผนภูมินี้</p>
+    {% endif %}
+  </div>
+
+  <div class="food-advice-grid">
+    <div class="analysis-section-card">
+      <h3>เกณฑ์เอเชีย (ที่ใช้ในแอป)</h3>
+      <ul class="range-legend">
+        {% for row in bmi_asian %}
+        <li>
+          <span class="range-legend-bar" style="background: {{ row.color }};"></span>
+          <div>
+            <strong>{{ row.label }} ({{ row.min }}–{{ row.max }})</strong>
+            <p>{{ row.meaning }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div class="analysis-section-card">
+      <h3>เกณฑ์ WHO (เปรียบเทียบ)</h3>
+      <ul class="range-legend">
+        {% for row in bmi_who %}
+        <li>
+          <span class="range-legend-bar" style="background: {{ row.color }};"></span>
+          <div>
+            <strong>{{ row.label }}</strong>
+            <p>{{ row.range }}</p>
+          </div>
+        </li>
+        {% endfor %}
+      </ul>
+      <p class="chart-subtitle">WHO ให้ช่วงปกติกว้างถึง 24.9 แต่คนเอเชียมักเสี่ยงโรคเร็วกว่า จึงใช้เกณฑ์แคบกว่า</p>
+    </div>
+  </div>
+
+  <div class="analysis-section-card">
+    <h3>คำอธิบาย</h3>
+    <ul class="analysis-list">
+      {% for tip in bmi_explanation %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="page-actions">
+    <a href="{% url 'vitals:weight_add' %}" class="btn btn-primary">บันทึกน้ำหนัก</a>
+    <a href="{% url 'vitals:dashboard' %}" class="btn btn-outline">ดูกราฟ BMI ของคุณ</a>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+(function () {
+  const tabs = document.querySelectorAll(".knowledge-tab");
+  const panels = document.querySelectorAll(".knowledge-panel");
+  const fbsHistory = {{ fbs_chart|safe }};
+  const bpHistory = {{ bp_chart|safe }};
+  const bmiHistory = {{ bmi_chart|safe }};
+  const latest = {{ compare_values|safe }};
+  const charts = {};
+
+  const lineOpts = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: { legend: { position: "bottom" } },
+  };
+
+  function thresholdLine(value, label, color) {
+    return {
+      label,
+      data: [],
+      borderColor: color,
+      borderDash: [6, 4],
+      pointRadius: 0,
+      borderWidth: 1.5,
+    };
+  }
+
+  function fillThreshold(dataset, count, value) {
+    dataset.data = Array(count).fill(value);
+    return dataset;
+  }
+
+  function makeFbsHistory() {
+    const el = document.getElementById("fbsHistoryChart");
+    if (!el) return;
+    if (!fbsHistory.labels.length) {
+      document.getElementById("fbsHistoryEmpty").hidden = false;
+      el.parentElement.hidden = true;
+      return;
+    }
+    const n = fbsHistory.labels.length;
+    charts.fbsHistory = new Chart(el, {
+      type: "line",
+      data: {
+        labels: fbsHistory.labels,
+        datasets: [
+          {
+            label: "น้ำตาล (mg/dL)",
+            data: fbsHistory.glucose,
+            borderColor: "#e67e22",
+            backgroundColor: "rgba(230,126,34,.12)",
+            fill: true,
+            tension: 0.3,
+            pointRadius: 4,
+          },
+          fillThreshold(thresholdLine(100, "เกณฑ์ปกติ 100", "#059669"), n, 100),
+          fillThreshold(thresholdLine(126, "เกณฑ์เบาหวาน 126", "#dc2626"), n, 126),
+        ],
+      },
+      options: {
+        ...lineOpts,
+        scales: { y: { title: { display: true, text: "mg/dL" }, suggestedMin: 60, suggestedMax: 180 } },
+      },
+    });
+  }
+
+  function makeFbsCompare() {
+    const el = document.getElementById("fbsCompareChart");
+    if (!el) return;
+    charts.fbsCompare = new Chart(el, {
+      type: "bar",
+      data: {
+        labels: ["ปกติ <100", "เสี่ยง 100–125", "เบาหวาน ≥126", "ค่าคุณ"],
+        datasets: [{
+          label: "mg/dL",
+          data: [99, 125, 140, latest.fbs],
+          backgroundColor: ["#059669", "#d97706", "#dc2626", "#0d9488"],
+        }],
+      },
+      options: {
+        ...lineOpts,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: "mg/dL" } } },
+      },
+    });
+  }
+
+  function makeBpHistory() {
+    const el = document.getElementById("bpHistoryChart");
+    if (!el) return;
+    if (!bpHistory.labels.length) {
+      document.getElementById("bpHistoryEmpty").hidden = false;
+      el.parentElement.hidden = true;
+      return;
+    }
+    const n = bpHistory.labels.length;
+    charts.bpHistory = new Chart(el, {
+      type: "line",
+      data: {
+        labels: bpHistory.labels,
+        datasets: [
+          { label: "ซิสโตลิก", data: bpHistory.systolic, borderColor: "#e74c3c", tension: 0.3, pointRadius: 3 },
+          { label: "ไดแอสโตลิก", data: bpHistory.diastolic, borderColor: "#3498db", tension: 0.3, pointRadius: 3 },
+          fillThreshold(thresholdLine(120, "ซิสโตลิกปกติ 120", "#059669"), n, 120),
+          fillThreshold(thresholdLine(140, "ซิสโตลิกสูง 140", "#dc2626"), n, 140),
+          fillThreshold(thresholdLine(80, "ไดแอสโตลิกปกติ 80", "#0284c7"), n, 80),
+        ],
+      },
+      options: {
+        ...lineOpts,
+        scales: { y: { title: { display: true, text: "mmHg" }, suggestedMin: 50, suggestedMax: 180 } },
+      },
+    });
+  }
+
+  function makeBpCompare() {
+    const el = document.getElementById("bpCompareChart");
+    if (!el) return;
+    charts.bpCompare = new Chart(el, {
+      type: "bar",
+      data: {
+        labels: ["ซิสโตลิกปกติ <120", "ซิสโตลิกสูง ≥140", "ค่าบนของคุณ", "ไดแอสโตลิกปกติ <80", "ไดแอสโตลิกสูง ≥90", "ค่าล่างของคุณ"],
+        datasets: [{
+          label: "mmHg",
+          data: [119, 140, latest.systolic, 79, 90, latest.diastolic],
+          backgroundColor: ["#059669", "#dc2626", "#0d9488", "#059669", "#dc2626", "#0284c7"],
+        }],
+      },
+      options: {
+        ...lineOpts,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, title: { display: true, text: "mmHg" } } },
+      },
+    });
+  }
+
+  function makeBmiHistory() {
+    const el = document.getElementById("bmiHistoryChart");
+    if (!el) return;
+    if (!bmiHistory.labels.length) {
+      document.getElementById("bmiHistoryEmpty").hidden = false;
+      el.parentElement.hidden = true;
+      return;
+    }
+    const n = bmiHistory.labels.length;
+    charts.bmiHistory = new Chart(el, {
+      type: "line",
+      data: {
+        labels: bmiHistory.labels,
+        datasets: [
+          {
+            label: "BMI",
+            data: bmiHistory.bmi,
+            borderColor: "#0d9488",
+            backgroundColor: "rgba(13,148,136,.12)",
+            fill: true,
+            tension: 0.3,
+            pointRadius: 4,
+          },
+          fillThreshold(thresholdLine(18.5, "เกณฑ์ล่าง 18.5", "#0284c7"), n, 18.5),
+          fillThreshold(thresholdLine(23, "เกินเกณฑ์เอเชีย 23", "#d97706"), n, 23),
+          fillThreshold(thresholdLine(25, "อ้วน 25", "#dc2626"), n, 25),
+        ],
+      },
+      options: {
+        ...lineOpts,
+        scales: { y: { min: 15, max: 35, title: { display: true, text: "BMI" } } },
+      },
+    });
+  }
+
+  function makeBmiCompare() {
+    const el = document.getElementById("bmiCompareChart");
+    if (!el) return;
+    charts.bmiCompare = new Chart(el, {
+      type: "bar",
+      data: {
+        labels: ["ต่ำ <18.5", "ปกติ 18.5–22.9", "เกิน 23–24.9", "อ้วน ≥25", "BMI คุณ"],
+        datasets: [{
+          label: "BMI",
+          data: [18.4, 22.9, 24.9, 27, latest.bmi],
+          backgroundColor: ["#0284c7", "#059669", "#d97706", "#dc2626", "#0d9488"],
+        }],
+      },
+      options: {
+        ...lineOpts,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, suggestedMax: 35, title: { display: true, text: "BMI" } } },
+      },
+    });
+  }
+
+  const builders = {
+    fbs: [makeFbsHistory, makeFbsCompare],
+    bp: [makeBpHistory, makeBpCompare],
+    bmi: [makeBmiHistory, makeBmiCompare],
+  };
+  const built = {};
+
+  function ensureCharts(id) {
+    if (built[id] || !builders[id]) return;
+    builders[id].forEach((fn) => fn());
+    built[id] = true;
+  }
+
+  function activate(id) {
+    tabs.forEach((tab) => {
+      const on = tab.dataset.tab === id;
+      tab.classList.toggle("active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+    });
+    panels.forEach((panel) => {
+      const on = panel.id === "panel-" + id;
+      panel.classList.toggle("active", on);
+      panel.hidden = !on;
+    });
+    ensureCharts(id);
+    Object.values(charts).forEach((chart) => chart.resize());
+    if (history.replaceState) {
+      history.replaceState(null, "", "#" + id);
+    }
+  }
+
+  tabs.forEach((tab) => {
+    tab.addEventListener("click", () => activate(tab.dataset.tab));
+  });
+
+  const hash = (location.hash || "").replace("#", "");
+  const start = ["fbs", "meds", "bp", "bmi"].includes(hash) ? hash : "fbs";
+  activate(start);
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}ตั้งค่า OpenAI — Healthbook{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>ตั้งค่า OpenAI</h1>
+  <p class="subtitle">สำหรับผู้ดูแลระบบ (Superuser) เท่านั้น — ใช้กับ AI ผู้ช่วยสุขภาพและการวิเคราะห์</p>
+</div>
+
+<div class="form-card auth-card-wide">
+  <h2 class="settings-section-title">OpenAI API</h2>
+
+  <div class="settings-status">
+    {% if api_key_configured %}
+    <span class="badge badge-ok">API Key ตั้งค่าแล้ว</span>
+    <span class="settings-masked">{{ api_key_masked }}</span>
+    {% else %}
+    <span class="badge badge-warn">ยังไม่ได้ตั้ง API Key</span>
+    <span class="text-muted">ใช้การวิเคราะห์อัตโนมัติ (rule-based)</span>
+    {% endif %}
+    <span class="text-muted">โมเดลปัจจุบัน: <strong>{{ current_model }}</strong></span>
+  </div>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+    <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    {% for field in form %}
+    <div class="form-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% if field.errors %}<div class="field-error">{{ field.errors.0 }}</div>{% endif %}
+      {% if field.help_text %}<div class="help-text">{{ field.help_text }}</div>{% endif %}
+    </div>
+    {% endfor %}
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">บันทึกการตั้งค่า</button>
+      <a href="{% url 'vitals:dashboard' %}" class="btn btn-outline">กลับแดชบอร์ด</a>
+      <a href="{% url 'vitals:health_analysis' %}" class="btn btn-outline">ไปหน้า AI วิเคราะห์</a>
+    </div>
+  </form>
+</div>
+{% endblock %}

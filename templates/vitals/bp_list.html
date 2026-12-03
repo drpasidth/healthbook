@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}ประวัติความดัน — Healthbook{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+  <div>
+    <h1>ประวัติความดันโลหิต</h1>
+    <p class="subtitle">รายการบันทึกทั้งหมด</p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{% url 'vitals:blood_pressure_advice' %}" class="btn btn-outline">แนะนำลดความดัน</a>
+    <a href="{% url 'vitals:bp_add' %}" class="btn btn-primary">+ บันทึกใหม่</a>
+  </div>
+</div>
+
+{% if readings %}
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>วันเวลา</th>
+        <th>Systolic</th>
+        <th>Diastolic</th>
+        <th>ชีพจร</th>
+        <th>หมายเหตุ</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in readings %}
+      <tr>
+        <td>{{ r.measured_at|date:"d M Y H:i" }}</td>
+        <td><strong>{{ r.systolic }}</strong></td>
+        <td>{{ r.diastolic }}</td>
+        <td>{{ r.pulse|default:"—" }}</td>
+        <td>{{ r.note|default:"—" }}</td>
+        <td class="actions">
+          <a href="{% url 'vitals:bp_edit' r.pk %}" class="btn btn-sm btn-outline">แก้ไข</a>
+          <a href="{% url 'vitals:bp_delete' r.pk %}" class="btn btn-sm btn-danger">ลบ</a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+{% if page_obj.has_other_pages %}
+<div class="pagination">
+  {% if page_obj.has_previous %}
+  <a href="?page={{ page_obj.previous_page_number }}" class="btn btn-sm btn-outline">&laquo; ก่อนหน้า</a>
+  {% endif %}
+  <span>หน้า {{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span>
+  {% if page_obj.has_next %}
+  <a href="?page={{ page_obj.next_page_number }}" class="btn btn-sm btn-outline">ถัดไป &raquo;</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% else %}
+<div class="empty-state">
+  <p>ยังไม่มีบันทึกความดัน</p>
+  <a href="{% url 'vitals:bp_add' %}" class="btn btn-primary">บันทึกครั้งแรก</a>
+</div>
+{% endif %}
+{% endblock %}

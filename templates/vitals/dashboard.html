@@ -1,0 +1,271 @@
+{% extends "base.html" %}
+{% block title %}แดชบอร์ด — Healthbook{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between no-print">
+  <div>
+    <h1>แดชบอร์ดสุขภาพ</h1>
+    <p class="subtitle">สวัสดี, <strong>{{ user.username }}</strong> — ข้อมูลด้านล่างเป็นของบัญชีคุณเท่านั้น ({{ chart_range_label }})</p>
+  </div>
+  <button type="button" class="btn btn-primary" onclick="printCharts()" id="printBtn">
+    พิมพ์กราฟเพื่อพบแพทย์
+  </button>
+</div>
+
+<div class="print-header" id="printHeader">
+  <h1>Healthbook — รายงานค่าสุขภาพ</h1>
+  <p>
+    ชื่อ: <strong>{{ user.get_full_name|default:user.username }}</strong>
+    · อายุ: {% if user.age %}{{ user.age }} ปี{% else %}—{% endif %}
+    · เพศ: {% if user.sex %}{{ user.get_sex_display }}{% else %}—{% endif %}
+    · ส่วนสูง: {% if height_cm %}{{ height_cm }} ซม.{% else %}—{% endif %}
+    {% if latest_bmi %}· BMI ล่าสุด: <strong>{{ latest_bmi }}</strong> ({{ bmi_category }}){% endif %}
+  </p>
+  <p class="print-meta">พิมพ์เมื่อ {{ print_date }} · ข้อมูล{{ chart_range_label }}</p>
+</div>
+
+<div class="stats-grid no-print">
+  <div class="stat-card">
+    <div class="stat-label">ความดันล่าสุด</div>
+    {% if latest_bp %}
+    <div class="stat-value">{{ latest_bp.systolic }}/{{ latest_bp.diastolic }}</div>
+    <div class="stat-meta">
+      <span class="badge {{ bp_category_class }}">{{ bp_category }}</span>
+      {% if latest_bp.pulse %}<span>ชีพจร {{ latest_bp.pulse }} bpm</span>{% endif %}
+    </div>
+    <div class="stat-date">{{ latest_bp.measured_at|date:"d M Y H:i" }}</div>
+    {% else %}
+    <div class="stat-empty">ยังไม่มีข้อมูล</div>
+    {% endif %}
+    <a href="{% url 'vitals:bp_add' %}" class="btn btn-primary btn-sm">+ บันทึกความดัน</a>
+    <a href="{% url 'vitals:blood_pressure_advice' %}" class="btn btn-outline btn-sm">แนะนำลดความดัน</a>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">น้ำหนักล่าสุด</div>
+    {% if latest_weight %}
+    <div class="stat-value">{{ latest_weight.weight_kg }} <span class="unit">kg</span></div>
+    <div class="stat-meta">
+      {% if latest_weight.body_fat_percent %}
+      <span>ไขมัน {{ latest_weight.body_fat_percent }}%</span>
+      {% endif %}
+    </div>
+    <div class="stat-date">{{ latest_weight.measured_at|date:"d M Y H:i" }}</div>
+    {% else %}
+    <div class="stat-empty">ยังไม่มีข้อมูล</div>
+    {% endif %}
+    <a href="{% url 'vitals:weight_add' %}" class="btn btn-primary btn-sm">+ บันทึกน้ำหนัก</a>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">BMI ล่าสุด</div>
+    {% if latest_bmi %}
+    <div class="stat-value">{{ latest_bmi }}</div>
+    <div class="stat-meta">
+      <span class="badge {{ bmi_category_class }}">{{ bmi_category }}</span>
+      <span>ส่วนสูง {{ height_cm }} ซม.</span>
+    </div>
+    <div class="stat-date">เกณฑ์เอเชีย: ปกติ 18.5–22.9</div>
+    {% elif not height_cm %}
+    <div class="stat-empty">กรอกส่วนสูงเพื่อคำนวณ BMI</div>
+    <form method="post" action="{% url 'vitals:update_height' %}" class="height-form">
+      {% csrf_token %}
+      <input type="number" name="height_cm" step="0.1" min="50" max="280" placeholder="170" class="form-control" required>
+      <button type="submit" class="btn btn-primary btn-sm">บันทึก</button>
+    </form>
+    {% else %}
+    <div class="stat-empty">บันทึกน้ำหนักเพื่อคำนวณ BMI</div>
+    {% endif %}
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">น้ำตาลในเลือดล่าสุด</div>
+    {% if latest_bs %}
+    <div class="stat-value">{{ latest_bs.glucose_mg_dl }} <span class="unit">mg/dL</span></div>
+    <div class="stat-meta">
+      <span class="badge {{ bs_category_class }}">{{ bs_category }}</span>
+      <span>{{ latest_bs.get_context_display }}</span>
+    </div>
+    <div class="stat-date">{{ latest_bs.measured_at|date:"d M Y H:i" }}</div>
+    {% else %}
+    <div class="stat-empty">ยังไม่มีข้อมูล</div>
+    {% endif %}
+    <a href="{% url 'vitals:blood_sugar_add' %}" class="btn btn-primary btn-sm">+ บันทึกน้ำตาล</a>
+    <a href="{% url 'vitals:blood_sugar_foods' %}" class="btn btn-outline btn-sm">แนะนำอาหาร</a>
+  </div>
+</div>
+
+<div class="ai-teaser no-print">
+  <div class="ai-teaser-content">
+    <h2>ความรู้เกณฑ์สุขภาพ</h2>
+    <p>แผนภูมิ FBS ความดัน BMI พร้อมคำอธิบาย และยา/สมุนไพรที่พูดถึงเรื่องลดน้ำตาล</p>
+  </div>
+  <a href="{% url 'vitals:knowledge' %}" class="btn btn-outline">เปิดแท็บความรู้</a>
+</div>
+
+<div class="ai-teaser no-print">
+  <div class="ai-teaser-content">
+    <h2>วิเคราะห์สุขภาพด้วย AI</h2>
+    <p>รับสรุปภาพรวมและคำแนะนำการดูแลสุขภาพจากข้อมูล 30 วันล่าสุดของคุณ</p>
+  </div>
+  <a href="{% url 'vitals:health_analysis' %}" class="btn btn-primary">ดูคำแนะนำ</a>
+</div>
+
+<div class="chart-range no-print" role="group" aria-label="เลือกช่วงข้อมูลกราฟ">
+  <span class="chart-range-label">ช่วงข้อมูล:</span>
+  {% for opt in chart_range_options %}
+  <a href="?range={{ opt.key }}" class="btn btn-sm {% if opt.active %}btn-primary{% else %}btn-outline{% endif %}"{% if opt.active %} aria-current="true"{% endif %}>{{ opt.label }}</a>
+  {% endfor %}
+</div>
+
+<div class="charts-grid" id="printableCharts">
+  <div class="chart-card">
+    <h2>ความดันโลหิต &amp; ชีพจร ({{ chart_range_label }})</h2>
+    <canvas id="bpChart" height="200"></canvas>
+  </div>
+  <div class="chart-card">
+    <h2>น้ำหนัก ({{ chart_range_label }})</h2>
+    <canvas id="weightChart" height="200"></canvas>
+  </div>
+  <div class="chart-card">
+    <h2>BMI ({{ chart_range_label }})</h2>
+    {% if height_cm %}
+    <p class="chart-subtitle">คำนวณจากน้ำหนักและส่วนสูง {{ height_cm }} ซม. · เกณฑ์เอเชีย</p>
+    <canvas id="bmiChart" height="200"></canvas>
+    {% else %}
+    <p class="chart-empty">กรอกส่วนสูงในการ์ด BMI เพื่อแสดงกราฟ</p>
+    {% endif %}
+  </div>
+  <div class="chart-card">
+    <h2>น้ำตาลในเลือด ({{ chart_range_label }})</h2>
+    <canvas id="bsChart" height="200"></canvas>
+  </div>
+</div>
+
+<div class="print-footer">
+  <p>รายงานจาก Healthbook — ข้อมูลนี้ไม่ใช่การวินิจฉัยทางการแพทย์ กรุณานำไปประกอบการปรึกษาแพทย์</p>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script>
+const bpData = {{ bp_chart|safe }};
+const weightData = {{ weight_chart|safe }};
+const bmiData = {{ bmi_chart|safe }};
+const bsData = {{ bs_chart|safe }};
+const chartInstances = [];
+
+function saveChart(canvasId, config) {
+  const el = document.getElementById(canvasId);
+  if (!el) return;
+  chartInstances.push(new Chart(el, config));
+}
+
+if (bpData.labels.length) {
+  saveChart('bpChart', {
+    type: 'line',
+    data: {
+      labels: bpData.labels,
+      datasets: [
+        { label: 'Systolic (mmHg)', data: bpData.systolic, borderColor: '#e74c3c', tension: 0.3, pointRadius: 3, yAxisID: 'y' },
+        { label: 'Diastolic (mmHg)', data: bpData.diastolic, borderColor: '#3498db', tension: 0.3, pointRadius: 3, yAxisID: 'y' },
+        { label: 'ชีพจร (bpm)', data: bpData.pulse, borderColor: '#9b59b6', tension: 0.3, pointRadius: 3, yAxisID: 'y1', spanGaps: true },
+      ],
+    },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y: { position: 'left', beginAtZero: false, title: { display: true, text: 'mmHg' } },
+        y1: { position: 'right', beginAtZero: false, grid: { drawOnChartArea: false }, title: { display: true, text: 'bpm' } },
+      },
+    },
+  });
+} else {
+  document.getElementById('bpChart')?.parentElement.insertAdjacentHTML('beforeend', '<p class="chart-empty">ยังไม่มีข้อมูลความดันใน{{ chart_range_label }}</p>');
+}
+
+if (weightData.labels.length) {
+  saveChart('weightChart', {
+    type: 'line',
+    data: {
+      labels: weightData.labels,
+      datasets: [
+        { label: 'น้ำหนัก (kg)', data: weightData.weight, borderColor: '#27ae60', tension: 0.3, pointRadius: 3, yAxisID: 'y' },
+        { label: '% ไขมัน', data: weightData.body_fat, borderColor: '#f39c12', tension: 0.3, pointRadius: 2, yAxisID: 'y1', spanGaps: true },
+      ],
+    },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y: { position: 'left', title: { display: true, text: 'kg' } },
+        y1: { position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: '%' } },
+      },
+    },
+  });
+} else {
+  document.getElementById('weightChart')?.parentElement.insertAdjacentHTML('beforeend', '<p class="chart-empty">ยังไม่มีข้อมูลน้ำหนักใน{{ chart_range_label }}</p>');
+}
+
+if (bmiData.labels.length) {
+  saveChart('bmiChart', {
+    type: 'line',
+    data: {
+      labels: bmiData.labels,
+      datasets: [
+        { label: 'BMI', data: bmiData.bmi, borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,0.1)', fill: true, tension: 0.3, pointRadius: 4 },
+      ],
+    },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: {
+        legend: { position: 'bottom' },
+        tooltip: { callbacks: { label: (ctx) => `BMI: ${ctx.parsed.y}` } },
+      },
+      scales: {
+        y: {
+          min: 15,
+          max: 35,
+          title: { display: true, text: 'BMI' },
+          ticks: { stepSize: 2 },
+        },
+      },
+    },
+  });
+}
+
+if (bsData.labels.length) {
+  saveChart('bsChart', {
+    type: 'line',
+    data: {
+      labels: bsData.labels,
+      datasets: [
+        { label: 'mg/dL', data: bsData.glucose, borderColor: '#e67e22', tension: 0.3, pointRadius: 3 },
+      ],
+    },
+    options: {
+      responsive: true,
+      animation: false,
+      plugins: { legend: { position: 'bottom' } },
+      scales: {
+        y: { beginAtZero: false, title: { display: true, text: 'mg/dL' } },
+      },
+    },
+  });
+} else {
+  document.getElementById('bsChart')?.parentElement.insertAdjacentHTML('beforeend', '<p class="chart-empty">ยังไม่มีข้อมูลน้ำตาลใน{{ chart_range_label }}</p>');
+}
+
+function printCharts() {
+  chartInstances.forEach(c => c.resize());
+  window.print();
+}
+
+window.addEventListener('beforeprint', () => chartInstances.forEach(c => c.resize()));
+</script>
+{% endblock %}

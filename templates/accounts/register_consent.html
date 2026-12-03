@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}ยอมรับเงื่อนไขก่อนสมัคร — Healthbook{% endblock %}
+
+{% block content %}
+<div class="auth-card auth-card-wide">
+  <div class="auth-header">
+    <span class="brand-icon-lg">&#9829;</span>
+    <h1>ก่อนสมัครสมาชิก</h1>
+    <p>กรุณาอ่านและยอมรับเอกสารด้านล่างก่อนดำเนินการสมัครสมาชิก</p>
+  </div>
+
+  <div class="legal-links">
+    <a href="{% url 'accounts:privacy' %}" target="_blank" rel="noopener" class="legal-link-card">
+      <strong>นโยบายความเป็นส่วนตัว (PDPA)</strong>
+      <span>อ่านฉบับเต็ม →</span>
+    </a>
+    <a href="{% url 'accounts:terms' %}" target="_blank" rel="noopener" class="legal-link-card">
+      <strong>เงื่อนไขการใช้งาน</strong>
+      <span>อ่านฉบับเต็ม →</span>
+    </a>
+  </div>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+    <div class="alert alert-error">{{ form.non_field_errors }}</div>
+    {% endif %}
+
+    <div class="consent-checkboxes">
+      {% for field in form %}
+      <label class="checkbox-row">
+        {{ field }}
+        <span>
+          {{ field.label }}
+          {% if field.name == 'accept_privacy' %}
+          (<a href="{% url 'accounts:privacy' %}" target="_blank" rel="noopener">อ่านเพิ่มเติม</a>)
+          {% elif field.name == 'accept_terms' %}
+          (<a href="{% url 'accounts:terms' %}" target="_blank" rel="noopener">อ่านเพิ่มเติม</a>)
+          {% endif %}
+        </span>
+      </label>
+      {% if field.errors %}
+      <div class="field-error">{{ field.errors.0 }}</div>
+      {% endif %}
+      {% endfor %}
+    </div>
+
+    <button type="submit" class="btn btn-primary btn-block">ยอมรับและดำเนินการต่อ</button>
+  </form>
+
+  <p class="auth-footer">มีบัญชีแล้ว? <a href="{% url 'accounts:login' %}">เข้าสู่ระบบ</a> · <a href="{% url 'accounts:home' %}">หน้าแรก</a></p>
+</div>
+{% endblock %}

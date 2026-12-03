@@ -1,0 +1,111 @@
+{% if user.is_authenticated %}
+<button type="button" class="ai-fab" id="aiFab" aria-controls="aiPanel" aria-expanded="false">
+  <span class="ai-fab-icon">AI</span>
+  <span class="ai-fab-label">ผู้ช่วย</span>
+</button>
+
+<div class="ai-panel" id="aiPanel" hidden>
+  <div class="ai-panel-header">
+    <div>
+      <strong>AI ผู้ช่วยสุขภาพ</strong>
+      <p>ถามเรื่องน้ำตาล ความดัน BMI อาหาร ยา และสมุนไพร</p>
+    </div>
+    <div class="ai-panel-tools">
+      {% if user.is_superuser %}
+      <a href="{% url 'accounts:system_settings' %}" class="ai-settings-btn" id="aiOpenaiSettings">ตั้งค่า OpenAI</a>
+      {% endif %}
+      <button type="button" class="ai-panel-close" id="aiClose" aria-label="ปิด">×</button>
+    </div>
+  </div>
+  <div class="ai-suggestions">
+    <button type="button" data-q="FBS ของฉันสูงไหม">FBS ของฉันสูงไหม</button>
+    <button type="button" data-q="กินอะไรลดน้ำตาล">กินอะไรลดน้ำตาล</button>
+    <button type="button" data-q="อาหารลดความดันมีอะไรบ้าง">อาหารลดความดัน</button>
+    <button type="button" data-q="ยา metformin ทำงานอย่างไร">ยา metformin</button>
+    <button type="button" data-q="สมุนไพรอะไรช่วยลดน้ำตาล">สมุนไพรลดน้ำตาล</button>
+  </div>
+  <div class="ai-messages" id="aiMessages">
+    <div class="ai-msg ai-msg-bot">สวัสดี ถามเรื่องค่าสุขภาพ อาหารที่ควรกิน/เลี่ยง หรือยาและสมุนไพรได้เลย — ไม่ใช่การวินิจฉัยแพทย์</div>
+  </div>
+  <form class="ai-form" id="aiForm">
+    {% csrf_token %}
+    <textarea id="aiInput" rows="2" maxlength="500" placeholder="พิมพ์คำถาม..." required></textarea>
+    <button type="submit" class="btn btn-primary" id="aiSend">ส่ง</button>
+  </form>
+</div>
+
+<script>
+(function () {
+  const fab = document.getElementById("aiFab");
+  const panel = document.getElementById("aiPanel");
+  const closeBtn = document.getElementById("aiClose");
+  const form = document.getElementById("aiForm");
+  const input = document.getElementById("aiInput");
+  const sendBtn = document.getElementById("aiSend");
+  const messages = document.getElementById("aiMessages");
+  const askUrl = "{% url 'vitals:assistant_ask' %}";
+  const csrf = form.querySelector("[name=csrfmiddlewaretoken]").value;
+
+  function openPanel() {
+    panel.hidden = false;
+    fab.setAttribute("aria-expanded", "true");
+    input.focus();
+  }
+  function closePanel() {
+    panel.hidden = true;
+    fab.setAttribute("aria-expanded", "false");
+  }
+  fab.addEventListener("click", () => {
+    if (panel.hidden) openPanel();
+    else closePanel();
+  });
+  closeBtn.addEventListener("click", closePanel);
+
+  function addMsg(text, who) {
+    const el = document.createElement("div");
+    el.className = "ai-msg " + (who === "user" ? "ai-msg-user" : "ai-msg-bot");
+    el.textContent = text;
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  async function ask(question) {
+    const q = (question || "").trim();
+    if (!q) return;
+    addMsg(q, "user");
+    input.value = "";
+    sendBtn.disabled = true;
+    sendBtn.textContent = "กำลังคิด...";
+    try {
+      const res = await fetch(askUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-CSRFToken": csrf,
+        },
+        body: JSON.stringify({ question: q }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        addMsg(data.answer, "bot");
+      } else {
+        addMsg(data.error || "ตอบคำถามไม่ได้ในขณะนี้", "bot");
+      }
+    } catch (err) {
+      addMsg("เชื่อมต่อผู้ช่วยไม่ได้ กรุณาลองใหม่", "bot");
+    } finally {
+      sendBtn.disabled = false;
+      sendBtn.textContent = "ส่ง";
+    }
+  }
+
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    ask(input.value);
+  });
+  document.querySelectorAll(".ai-suggestions button").forEach((btn) => {
+    btn.addEventListener("click", () => ask(btn.dataset.q));
+  });
+})();
+</script>
+{% endif %}

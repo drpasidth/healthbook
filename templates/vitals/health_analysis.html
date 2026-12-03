@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}วิเคราะห์สุขภาพ AI — Healthbook{% endblock %}
+
+{% block content %}
+<div class="page-header flex-between">
+  <div>
+    <h1>วิเคราะห์สุขภาพ &amp; คำแนะนำ</h1>
+    <p class="subtitle">
+      วิเคราะห์จากข้อมูล 30 วันล่าสุด
+      {% if ai_available %}(AI){% else %}(ระบบอัตโนมัติ){% endif %}
+    </p>
+  </div>
+  <div class="page-header-actions">
+    {% if user.is_superuser %}
+    <a href="{% url 'accounts:system_settings' %}" class="btn btn-outline" id="openaiSettingsBtn">ตั้งค่า OpenAI</a>
+    {% endif %}
+    <form method="post" class="analysis-form" id="analyzeForm">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="analyze">
+      <button type="submit" class="btn btn-primary" {% if not can_refresh %}disabled{% endif %}>
+        {% if report %}วิเคราะห์ใหม่{% else %}เริ่มวิเคราะห์{% endif %}
+      </button>
+    </form>
+    {% if report or history %}
+    <form method="post" id="clearForm" onsubmit="return confirm('ล้างผลการวิเคราะห์ทั้งหมด?');">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="clear">
+      <button type="submit" class="btn btn-outline btn-danger-text">ล้างข้อมูล</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% if not ai_available %}
+<div class="info-note">
+  ขณะนี้ใช้การวิเคราะห์อัตโนมัติจากกฎพื้นฐาน
+  {% if user.is_superuser %}
+  ผู้ดูแลระบบตั้งค่า API Key ได้ที่ปุ่ม <a href="{% url 'accounts:system_settings' %}">ตั้งค่า OpenAI</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if report %}
+<div class="analysis-report">
+  <div class="analysis-meta">
+    <span class="badge {% if report.source == 'ai' %}badge-ok{% else %}badge-warn{% endif %}">
+      {% if report.source == 'ai' %}AI Analysis{% else %}Rule-based{% endif %}
+    </span>
+    <span class="analysis-date">วิเคราะห์เมื่อ {{ report.created_at|date:"d M Y H:i" }}</span>
+  </div>
+
+  <div class="analysis-summary-card">
+    <h2>สรุปภาพรวม</h2>
+    <p>{{ report.overall_summary }}</p>
+  </div>
+
+  {% for section in report.analysis_data.sections %}
+  <div class="analysis-section-card">
+    <div class="analysis-section-header">
+      <h3>{{ section.title }}</h3>
+      <span class="badge {% if section.status == 'ปกติ' %}badge-ok{% elif section.status == 'เฝ้าระวัง' %}badge-warn{% else %}badge-danger{% endif %}">
+        {{ section.status }}
+      </span>
+    </div>
+    <p class="analysis-section-summary">{{ section.summary }}</p>
+    {% if section.recommendations %}
+    <h4>คำแนะนำ</h4>
+    <ul class="analysis-list">
+      {% for rec in section.recommendations %}
+      <li>{{ rec }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+  {% endfor %}
+
+  {% if report.analysis_data.general_recommendations %}
+  <div class="analysis-section-card">
+    <h3>คำแนะนำทั่วไป</h3>
+    <ul class="analysis-list">
+      {% for rec in report.analysis_data.general_recommendations %}
+      <li>{{ rec }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+
+  {% if report.analysis_data.food_advice %}
+  <div class="analysis-section-card">
+    <h3>แนะนำอาหารลดน้ำตาล</h3>
+    <p class="analysis-section-summary">{{ report.analysis_data.food_advice.intro }}</p>
+    {% if report.analysis_data.food_advice.meal_tips %}
+    <h4>หลักการกิน</h4>
+    <ul class="analysis-list">
+      {% for tip in report.analysis_data.food_advice.meal_tips|slice:":4" %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if report.analysis_data.food_advice.recommended %}
+    <h4>อาหารที่แนะนำ</h4>
+    <ul class="analysis-list">
+      {% for food in report.analysis_data.food_advice.recommended|slice:":5" %}
+      <li><strong>{{ food.name }}</strong> — {{ food.reason }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <a href="{% url 'vitals:blood_sugar_foods' %}" class="btn btn-outline btn-sm">ดูรายละเอียดอาหารทั้งหมด</a>
+  </div>
+  {% endif %}
+
+  {% if report.analysis_data.bp_advice %}
+  <div class="analysis-section-card">
+    <h3>แนะนำควบคุมความดันโลหิต</h3>
+    <p class="analysis-section-summary">{{ report.analysis_data.bp_advice.intro }}</p>
+    {% if report.analysis_data.bp_advice.lifestyle_tips %}
+    <h4>การดูแลตนเอง</h4>
+    <ul class="analysis-list">
+      {% for tip in report.analysis_data.bp_advice.lifestyle_tips|slice:":3" %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    {% if report.analysis_data.bp_advice.recommended %}
+    <h4>อาหารที่แนะนำ</h4>
+    <ul class="analysis-list">
+      {% for food in report.analysis_data.bp_advice.recommended|slice:":5" %}
+      <li><strong>{{ food.name }}</strong> — {{ food.reason }}</li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+    <a href="{% url 'vitals:blood_pressure_advice' %}" class="btn btn-outline btn-sm">ดูรายละเอียดทั้งหมด</a>
+  </div>
+  {% endif %}
+
+  <div class="analysis-disclaimer">
+    {{ report.analysis_data.medical_disclaimer }}
+  </div>
+</div>
+
+{% if history|length > 1 %}
+<div class="analysis-history">
+  <h3>ประวัติการวิเคราะห์</h3>
+  <ul>
+    {% for h in history %}
+    <li>{{ h.created_at|date:"d M Y H:i" }} — {% if h.source == 'ai' %}AI{% else %}อัตโนมัติ{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+{% else %}
+<div class="empty-state">
+  <p>ยังไม่มีผลวิเคราะห์</p>
+  <p class="subtitle">กดปุ่ม "เริ่มวิเคราะห์" เพื่อรับคำแนะนำจากข้อมูลสุขภาพของคุณ</p>
+</div>
+{% endif %}
+
+<div id="analysisOverlay" class="loading-overlay" hidden>
+  <div class="loading-spinner-box">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>กำลังวิเคราะห์ข้อมูลสุขภาพ...</p>
+    <p class="loading-hint">อาจใช้เวลาสักครู่ กรุณารอ</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('analyzeForm')?.addEventListener('submit', function () {
+  const overlay = document.getElementById('analysisOverlay');
+  if (overlay) overlay.hidden = false;
+});
+</script>
+{% endblock %}

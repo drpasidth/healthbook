@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}แนะนำควบคุมความดัน — Healthbook{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>คำแนะนำสำหรับความดันโลหิตสูง</h1>
+  <p class="subtitle">{{ bp_advice.intro }}</p>
+  {% if latest_bp %}
+  <p class="subtitle">ค่าล่าสุด: {{ latest_bp.systolic }}/{{ latest_bp.diastolic }} mmHg{% if latest_bp.pulse %} · ชีพจร {{ latest_bp.pulse }} bpm{% endif %} · {{ latest_bp.measured_at|date:"d M Y H:i" }}</p>
+  {% endif %}
+</div>
+
+<div class="info-note">
+  ข้อมูลเพื่อการดูแลตนเองเบื้องต้น ไม่ใช่การวินิจฉัยหรือคำสั่งแพทย์ — ปรึกษาแพทยนก่อนเปลี่ยนอาหาร ยา หรือการออกกำลังกายอย่างมาก
+</div>
+
+<div class="food-advice-grid">
+  <div class="analysis-section-card">
+    <h3>การดูแลตนเอง</h3>
+    <ul class="analysis-list">
+      {% for tip in bp_advice.lifestyle_tips %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+
+  <div class="analysis-section-card">
+    <h3>หลักการกิน</h3>
+    <ul class="analysis-list">
+      {% for tip in bp_advice.meal_tips %}
+      <li>{{ tip }}</li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+<div class="analysis-section-card">
+  <h3>ตัวอย่างเมนู 1 วัน (ลดเค็ม)</h3>
+  <div class="food-advice-grid">
+    {% for meal in bp_advice.sample_meals %}
+    <div class="sample-meal">
+      <strong>{{ meal.meal }}</strong>
+      <ul class="analysis-list">
+        {% for item in meal.items %}
+        <li>{{ item }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="analysis-section-card">
+  <h3>อาหารที่แนะนำ</h3>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>เมนู</th>
+          <th>โซเดียม (mg/100g)</th>
+          <th>ใยอาหาร</th>
+          <th>โปรตีน</th>
+          <th>เหตุผล</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for food in bp_advice.recommended %}
+        <tr>
+          <td><strong>{{ food.name }}</strong></td>
+          <td>{{ food.sodium_mg }}</td>
+          <td>{{ food.fiber_g }}</td>
+          <td>{{ food.protein_g }}</td>
+          <td>{{ food.reason }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="analysis-section-card avoid-card">
+  <h3>อาหารที่ควรหลีกเลี่ยง / ลด</h3>
+  <ul class="analysis-list">
+    {% for food in bp_advice.avoid %}
+    <li><strong>{{ food.name }}</strong> — {{ food.reason }}</li>
+    {% endfor %}
+  </ul>
+</div>
+
+<div class="page-actions">
+  <a href="{% url 'vitals:bp_add' %}" class="btn btn-primary">บันทึกความดัน</a>
+  <a href="{% url 'vitals:health_analysis' %}" class="btn btn-outline">AI วิเคราะห์สุขภาพ</a>
+</div>
+{% endblock %}
