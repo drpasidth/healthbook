@@ -127,11 +127,17 @@ class DashboardView(LoginRequiredMixin, TemplateView):
             "diastolic": [bp.diastolic for bp in bp_qs],
             "pulse": [bp.pulse for bp in bp_qs],
         })
-        ctx["weight_chart"] = json.dumps({
+        weight_payload = {
             "labels": [timezone.localtime(w.measured_at).strftime("%m/%d") for w in weight_qs],
             "weight": [float(w.weight_kg) for w in weight_qs],
             "body_fat": [float(w.body_fat_percent) if w.body_fat_percent else None for w in weight_qs],
-        })
+        }
+        if user.height_cm:
+            # น้ำหนักในช่วง BMI ปกติ (เกณฑ์เอเชีย 18.5–22.9) สำหรับส่วนสูงของผู้ใช้
+            height_m = float(user.height_cm) / 100
+            weight_payload["healthy_min"] = round(18.5 * height_m * height_m, 1)
+            weight_payload["healthy_max"] = round(22.9 * height_m * height_m, 1)
+        ctx["weight_chart"] = json.dumps(weight_payload)
         ctx["bs_chart"] = json.dumps({
             "labels": [timezone.localtime(bs.measured_at).strftime("%m/%d %H:%M") for bs in bs_qs],
             "glucose": [bs.glucose_mg_dl for bs in bs_qs],

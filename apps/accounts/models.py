@@ -111,6 +111,30 @@ class ConsentRecord(models.Model):
         return f"{self.user_id} {self.consent_type} v{self.version}"
 
 
+class LoginLog(models.Model):
+    """ประวัติการเข้าใช้งาน (logbook) — บันทึกทุกครั้งที่ผู้ใช้ล็อกอินสำเร็จ"""
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="login_logs",
+    )
+    username = models.CharField(max_length=150)
+    logged_in_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    user_agent = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ("-logged_in_at",)
+        verbose_name = "ประวัติการเข้าใช้งาน"
+        verbose_name_plural = "ประวัติการเข้าใช้งาน"
+
+    def __str__(self) -> str:
+        return f"{self.username} @ {self.logged_in_at:%Y-%m-%d %H:%M}"
+
+
 class SystemSetting(models.Model):
     """ค่าตั้งระบบที่ superuser แก้ผ่านหน้าเว็บ"""
 

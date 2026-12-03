@@ -156,6 +156,20 @@ const bmiData = {{ bmi_chart|safe }};
 const bsData = {{ bs_chart|safe }};
 const chartInstances = [];
 
+// เส้นเกณฑ์มาตรฐาน (เส้นประ ไม่มีจุด) ให้ความยาวเท่ากับจำนวนจุดข้อมูล
+function thresholdLine(label, value, color, n) {
+  return {
+    label,
+    data: Array(n).fill(value),
+    borderColor: color,
+    borderDash: [6, 4],
+    pointRadius: 0,
+    borderWidth: 1.5,
+    fill: false,
+    tension: 0,
+  };
+}
+
 function saveChart(canvasId, config) {
   const el = document.getElementById(canvasId);
   if (!el) return;
@@ -171,6 +185,10 @@ if (bpData.labels.length) {
         { label: 'Systolic (mmHg)', data: bpData.systolic, borderColor: '#e74c3c', tension: 0.3, pointRadius: 3, yAxisID: 'y' },
         { label: 'Diastolic (mmHg)', data: bpData.diastolic, borderColor: '#3498db', tension: 0.3, pointRadius: 3, yAxisID: 'y' },
         { label: 'ชีพจร (bpm)', data: bpData.pulse, borderColor: '#9b59b6', tension: 0.3, pointRadius: 3, yAxisID: 'y1', spanGaps: true },
+        thresholdLine('ซิสโตลิกปกติ <120', 120, '#059669', bpData.labels.length),
+        thresholdLine('ซิสโตลิกสูง ≥140', 140, '#dc2626', bpData.labels.length),
+        thresholdLine('ไดแอสโตลิกปกติ <80', 80, '#0284c7', bpData.labels.length),
+        thresholdLine('ไดแอสโตลิกสูง ≥90', 90, '#7c3aed', bpData.labels.length),
       ],
     },
     options: {
@@ -195,6 +213,10 @@ if (weightData.labels.length) {
       datasets: [
         { label: 'น้ำหนัก (kg)', data: weightData.weight, borderColor: '#27ae60', tension: 0.3, pointRadius: 3, yAxisID: 'y' },
         { label: '% ไขมัน', data: weightData.body_fat, borderColor: '#f39c12', tension: 0.3, pointRadius: 2, yAxisID: 'y1', spanGaps: true },
+        ...(weightData.healthy_min !== undefined ? [
+          thresholdLine(`ช่วงน้ำหนักปกติ ต่ำสุด ${weightData.healthy_min} kg (BMI 18.5)`, weightData.healthy_min, '#059669', weightData.labels.length),
+          thresholdLine(`ช่วงน้ำหนักปกติ สูงสุด ${weightData.healthy_max} kg (BMI 22.9)`, weightData.healthy_max, '#d97706', weightData.labels.length),
+        ] : []),
       ],
     },
     options: {
@@ -218,6 +240,9 @@ if (bmiData.labels.length) {
       labels: bmiData.labels,
       datasets: [
         { label: 'BMI', data: bmiData.bmi, borderColor: '#0d9488', backgroundColor: 'rgba(13,148,136,0.1)', fill: true, tension: 0.3, pointRadius: 4 },
+        thresholdLine('เกณฑ์ล่าง 18.5', 18.5, '#0284c7', bmiData.labels.length),
+        thresholdLine('เกณฑ์เกิน 23', 23, '#d97706', bmiData.labels.length),
+        thresholdLine('อ้วน 25', 25, '#dc2626', bmiData.labels.length),
       ],
     },
     options: {
@@ -246,6 +271,8 @@ if (bsData.labels.length) {
       labels: bsData.labels,
       datasets: [
         { label: 'mg/dL', data: bsData.glucose, borderColor: '#e67e22', tension: 0.3, pointRadius: 3 },
+        thresholdLine('ปกติ (ก่อนอาหาร) <100', 100, '#059669', bsData.labels.length),
+        thresholdLine('เบาหวาน (ก่อนอาหาร) ≥126', 126, '#dc2626', bsData.labels.length),
       ],
     },
     options: {

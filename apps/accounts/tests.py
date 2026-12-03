@@ -79,3 +79,54 @@ class OpenAISettingsButtonTests(TestCase):
         self.assertContains(response, 'id="aiOpenaiSettings"')
         self.assertContains(response, "ตั้งค่า OpenAI")
         self.assertContains(response, reverse("accounts:system_settings"))
+
+
+class AdminButtonAndLoginLogTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="member", password="pass12345")
+        self.admin = User.objects.create_superuser(
+            username="admin",
+            email="admin@example.com",
+            password="pass12345",
+        )
+
+    def test_superuser_sees_admin_button(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("vitals:dashboard"))
+        self.assertContains(response, 'class="btn btn-sm btn-primary admin-link"')
+        self.assertContains(response, reverse("admin:index"))
+
+    def test_regular_user_does_not_see_admin_button(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("vitals:dashboard"))
+        self.assertNotContains(response, "admin-link")
+
+    def test_login_is_recorded(self):
+        from apps.accounts.models import LoginLog
+
+        response = self.client.post(
+            reverse("accounts:login"),
+            {"username": "member", "password": "pass12345"},
+            HTTP_USER_AGENT="TestBrowser/1.0",
+            REMOTE_ADDR="203.0.113.7",
+        )
+        self.assertEqual(response.status_code, 302)
+        log = LoginLog.objects.get()
+        self.assertEqual(log.user, self.user)
+        self.assertEqual(log.username, "member")
+        self.assertEqual(log.ip_address, "203.0.113.7")
+        self.assertEqual(log.user_agent, "TestBrowser/1.0")
+
+    def test_failed_login_is_not_recorded(self):
+        from apps.accounts.models import LoginLog
+
+        self.client.post(
+            reverse("accounts:login"),
+            {"username": "member", "password": "wrong"},
+        )
+        self.assertFalse(LoginLog.objects.exists())
+
+    def test_admin_can_view_login_log(self):
+        self.client.force_login(self.admin)
+        response = self.client.get(reverse("admin:accounts_loginlog_changelist"))
+        self.assertEqual(response.status_code, 200)
